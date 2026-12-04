@@ -1,10 +1,3 @@
-//
-//  UploadResumeVC.swift
-//  JobShop
-//
-//  Created by Mansi Madhani on 10/20/26.
-//
-
 import UIKit
 import UniformTypeIdentifiers
 import PDFKit
@@ -128,6 +121,9 @@ class UploadResumeVC: UIViewController, UIDocumentPickerDelegate, UINavigationCo
         controller.dismiss(animated: true)
         statusMessage.text = "Reading your scanned resume, this may take a few moments!"
         statusMessage.textColor = .darkGreen
+        
+        // added slight delay so that status message is actually shown on screen
+        RunLoop.current.run(until: Date().addingTimeInterval(0.1))
         
         var extractedText = ""
 

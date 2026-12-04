@@ -1,10 +1,3 @@
-//
-//  ViewController.swift
-//  JobShop
-//
-//  Created by Olivia Mates on 10/12/26.
-//
-
 import UIKit
 
 class ViewController: UIViewController {

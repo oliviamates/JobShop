@@ -1,9 +1,3 @@
-//
-//  MatchesVC.swift
-//  JobShop
-//
-//
-
 import UIKit
 import UserNotifications
 import EventKit

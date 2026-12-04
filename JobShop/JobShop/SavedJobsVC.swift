@@ -1,10 +1,3 @@
-//
-//  SavedJobsVC.swift
-//  JobShop
-//
-//  Created by Risha V on 10/21/26.
-//
-
 import UIKit
 
 class SavedJobsVC: UIViewController, UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate {

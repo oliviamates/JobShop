@@ -1,11 +1,3 @@
-////
-//  SavedJobStore.swift
-//  JobShop
-//
-//  Created by Risha V on 10/21/26.
-//
-//
-
 import UIKit
 import FirebaseAuth
 import FirebaseFirestore

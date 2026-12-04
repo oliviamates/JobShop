@@ -1,10 +1,3 @@
-//
-//  IndustriesVC.swift
-//  JobShop
-//
-//  Created by Mansi Madhani on 11/4/26.
-//
-
 import UIKit
 import FirebaseAuth
 import FirebaseFirestore
@@ -21,10 +14,7 @@ class IndustriesVC: UIViewController, UITableViewDelegate, UITableViewDataSource
     var filteredIndustries = [String]()
     var savedIndustries = [String]()
     var originalIndustries = [String]()
-
-    var isSearching: Bool {
-        return !(searchBar.text ?? "").trimmingCharacters(in: .whitespaces).isEmpty
-    }
+    var showAllIndustries = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -41,6 +31,7 @@ class IndustriesVC: UIViewController, UITableViewDelegate, UITableViewDataSource
         loadSavedIndustries()
     }
 
+    // save industries to firestore
     @IBAction func savePressed(_ sender: Any) {
         errorMessage.text = ""
 
@@ -63,11 +54,13 @@ class IndustriesVC: UIViewController, UITableViewDelegate, UITableViewDataSource
             }
     }
 
+    // go back without saving changes
     @IBAction func cancelPressed(_ sender: Any) {
         savedIndustries = originalIndustries
         dismiss(animated: true)
     }
 
+    // load industries from the csv file
     func loadIndustries() -> [String] {
         return loadCSV(fileName: "industries")
     }
@@ -99,7 +92,7 @@ class IndustriesVC: UIViewController, UITableViewDelegate, UITableViewDataSource
             return name
         }
 
-        // Remove duplicates and alphabetize
+        // remove duplicates and alphabetize
         return Array(Set(cleanedValues)).sorted {
             $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
         }
@@ -142,10 +135,10 @@ class IndustriesVC: UIViewController, UITableViewDelegate, UITableViewDataSource
 
         savedIndustries.append(name)
 
-        searchBar.text = ""
-        searchBar.resignFirstResponder()
+        filteredIndustries = filteredIndustries.filter {
+            $0.caseInsensitiveCompare(name) != .orderedSame
+        }
 
-        filteredIndustries = allIndustries
         tableView.reloadData()
     }
 
@@ -158,7 +151,11 @@ class IndustriesVC: UIViewController, UITableViewDelegate, UITableViewDataSource
 
     func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
         if searchText.trimmingCharacters(in: .whitespaces).isEmpty {
-            filteredIndustries = allIndustries
+            filteredIndustries = allIndustries.filter { industry in
+                !savedIndustries.contains(where: {
+                    $0.caseInsensitiveCompare(industry) == .orderedSame
+                })
+            }
         } else {
             filteredIndustries = allIndustries.filter { industry in
                 industry.localizedCaseInsensitiveContains(searchText) &&
@@ -166,6 +163,18 @@ class IndustriesVC: UIViewController, UITableViewDelegate, UITableViewDataSource
                     $0.caseInsensitiveCompare(industry) == .orderedSame
                 })
             }
+        }
+
+        tableView.reloadData()
+    }
+    
+    func searchBarTextDidBeginEditing(_ searchBar: UISearchBar) {
+        showAllIndustries = true
+        
+        filteredIndustries = allIndustries.filter { industry in
+            !savedIndustries.contains(where: {
+                $0.caseInsensitiveCompare(industry) == .orderedSame
+            })
         }
 
         tableView.reloadData()
@@ -181,18 +190,16 @@ class IndustriesVC: UIViewController, UITableViewDelegate, UITableViewDataSource
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         if section == 0 {
-            return savedIndustries.count
+            return showAllIndustries ? filteredIndustries.count : 0
         }
-
-        return isSearching ? filteredIndustries.count : 0
+        return savedIndustries.count
     }
 
     func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
         if section == 0 {
-            return savedIndustries.isEmpty ? "No industries added yet" : "Your industries"
+            return showAllIndustries ? "Available industries" : nil
         }
-
-        return isSearching ? "Search results" : nil
+        return savedIndustries.isEmpty ? "No industries added yet" : "Your industries"
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
@@ -204,16 +211,15 @@ class IndustriesVC: UIViewController, UITableViewDelegate, UITableViewDataSource
         var content = cell.defaultContentConfiguration()
 
         if indexPath.section == 0 {
+            // Available industries with green plus icon
+            content.text = filteredIndustries[indexPath.row]
+            content.image = UIImage(systemName: "plus.circle")
+            content.imageProperties.tintColor = UIColor(named: "DarkGreen")
+        } else {
             // Saved industries with red minus icon
             content.text = savedIndustries[indexPath.row]
             content.image = UIImage(systemName: "minus.circle")
             content.imageProperties.tintColor = .systemRed
-
-        } else {
-            // Search results with green plus icon
-            content.text = filteredIndustries[indexPath.row]
-            content.image = UIImage(systemName: "plus.circle")
-            content.imageProperties.tintColor = UIColor(named: "DarkGreen")
         }
 
         cell.contentConfiguration = content
@@ -223,12 +229,22 @@ class IndustriesVC: UIViewController, UITableViewDelegate, UITableViewDataSource
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
 
-        // Remove or add industry depending on what part of table is clicked
         if indexPath.section == 0 {
+            let industry = filteredIndustries[indexPath.row]
+            addIndustry(industry)
+        } else {
             removeIndustry(at: indexPath.row)
-            return
         }
-        let industry = filteredIndustries[indexPath.row]
-        addIndustry(industry)
+    }
+    
+    // keyboard dismiss when tapping outside search bar
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        self.view.endEditing(true)
+
+        // also make the search bar results are cleared
+        searchBar.text = ""
+        showAllIndustries = false
+        filteredIndustries = []
+        tableView.reloadData()
     }
 }

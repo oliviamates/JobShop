@@ -1,10 +1,3 @@
-//
-//  ResumeSkills.swift
-//  JobShop
-//
-//  Created by Mansi Madhani on 11/5/26.
-//
-
 import Foundation
 import FirebaseAILogic
 

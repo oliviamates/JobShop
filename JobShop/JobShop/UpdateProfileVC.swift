@@ -1,10 +1,3 @@
-//
-//  UpdateProfileVC.swift
-//  JobShop
-//
-//  Created by Mansi Madhani on 10/20/26.
-//
-
 import UIKit
 import FirebaseAuth
 import FirebaseFirestore

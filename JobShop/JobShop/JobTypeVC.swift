@@ -1,10 +1,3 @@
-//
-//  JobTypeVC.swift
-//  JobShop
-//
-//  Created by Mansi Madhani on 11/4/26.
-//
-
 import UIKit
 import FirebaseAuth
 import FirebaseFirestore
@@ -32,10 +25,7 @@ class JobTypeVC: UIViewController, UITableViewDelegate, UITableViewDataSource, U
     var filteredJobTypes = [String]()
     var savedJobTypes = [String]()
     var originalJobTypes = [String]()
-
-    var isSearching: Bool {
-        return !(searchBar.text ?? "").trimmingCharacters(in: .whitespaces).isEmpty
-    }
+    var showAllJobTypes = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -47,6 +37,7 @@ class JobTypeVC: UIViewController, UITableViewDelegate, UITableViewDataSource, U
         loadSavedJobTypes()
     }
     
+    // save changes to firestore
     @IBAction func savePressed(_ sender: Any) {
         errorMessage.text = ""
 
@@ -69,6 +60,7 @@ class JobTypeVC: UIViewController, UITableViewDelegate, UITableViewDataSource, U
             }
     }
 
+    // go back without saving changes
     @IBAction func cancelPressed(_ sender: Any) {
         savedJobTypes = originalJobTypes
         dismiss(animated: true)
@@ -111,10 +103,10 @@ class JobTypeVC: UIViewController, UITableViewDelegate, UITableViewDataSource, U
 
         savedJobTypes.append(name)
 
-        searchBar.text = ""
-        searchBar.resignFirstResponder()
+        filteredJobTypes = filteredJobTypes.filter {
+            $0.caseInsensitiveCompare(name) != .orderedSame
+        }
 
-        filteredJobTypes = allJobTypes
         tableView.reloadData()
     }
 
@@ -127,7 +119,11 @@ class JobTypeVC: UIViewController, UITableViewDelegate, UITableViewDataSource, U
 
     func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
         if searchText.trimmingCharacters(in: .whitespaces).isEmpty {
-            filteredJobTypes = allJobTypes
+            filteredJobTypes = allJobTypes.filter { jobType in
+                !savedJobTypes.contains(where: {
+                    $0.caseInsensitiveCompare(jobType) == .orderedSame
+                })
+            }
         } else {
             filteredJobTypes = allJobTypes.filter { jobType in
                 jobType.localizedCaseInsensitiveContains(searchText) &&
@@ -139,7 +135,19 @@ class JobTypeVC: UIViewController, UITableViewDelegate, UITableViewDataSource, U
 
         tableView.reloadData()
     }
+    
+    func searchBarTextDidBeginEditing(_ searchBar: UISearchBar) {
+        showAllJobTypes = true
 
+        filteredJobTypes = allJobTypes.filter { jobType in
+            !savedJobTypes.contains(where: {
+                $0.caseInsensitiveCompare(jobType) == .orderedSame
+            })
+        }
+
+        tableView.reloadData()
+    }
+    
     func searchBarSearchButtonClicked(_ searchBar: UISearchBar) {
         searchBar.resignFirstResponder()
     }
@@ -150,18 +158,16 @@ class JobTypeVC: UIViewController, UITableViewDelegate, UITableViewDataSource, U
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         if section == 0 {
-            return savedJobTypes.count
+            return showAllJobTypes ? filteredJobTypes.count : 0
         }
-
-        return isSearching ? filteredJobTypes.count : 0
+        return savedJobTypes.count
     }
 
     func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
         if section == 0 {
-            return savedJobTypes.isEmpty ? "No job types added yet" : "Your job types"
+            return showAllJobTypes ? "Available job types" : nil
         }
-
-        return isSearching ? "Search results" : nil
+        return savedJobTypes.isEmpty ? "No job types added yet" : "Your job types"
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
@@ -173,16 +179,15 @@ class JobTypeVC: UIViewController, UITableViewDelegate, UITableViewDataSource, U
         var content = cell.defaultContentConfiguration()
 
         if indexPath.section == 0 {
+            // Available job types with green plus icon
+            content.text = filteredJobTypes[indexPath.row]
+            content.image = UIImage(systemName: "plus.circle")
+            content.imageProperties.tintColor = UIColor(named: "DarkGreen")
+        } else {
             // Saved job types with red minus icon
             content.text = savedJobTypes[indexPath.row]
             content.image = UIImage(systemName: "minus.circle")
             content.imageProperties.tintColor = .systemRed
-
-        } else {
-            // Search results with green plus icon
-            content.text = filteredJobTypes[indexPath.row]
-            content.image = UIImage(systemName: "plus.circle")
-            content.imageProperties.tintColor = UIColor(named: "DarkGreen")
         }
 
         cell.contentConfiguration = content
@@ -192,12 +197,24 @@ class JobTypeVC: UIViewController, UITableViewDelegate, UITableViewDataSource, U
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
 
-        // Remove or add depending on what part of table is clicked
         if indexPath.section == 0 {
+            let jobType = filteredJobTypes[indexPath.row]
+            addJobType(jobType)
+        } else {
             removeJobType(at: indexPath.row)
-            return
         }
-        let jobType = filteredJobTypes[indexPath.row]
-        addJobType(jobType)
     }
+    
+    // keyboard dismiss when pressing outside search bar
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        self.view.endEditing(true)
+
+        // also make the search bar results are cleared
+        searchBar.text = ""
+        showAllJobTypes = false
+        filteredJobTypes = []
+
+        tableView.reloadData()
+    }
+    
 }

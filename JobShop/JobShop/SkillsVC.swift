@@ -1,10 +1,3 @@
-//
-//  SkillsVC.swift
-//  JobShop
-//
-//  Created by Mansi Madhani on 11/4/26.
-//
-
 import UIKit
 import FirebaseAuth
 import FirebaseFirestore
@@ -21,26 +14,20 @@ class SkillsVC: UIViewController, UITableViewDelegate, UITableViewDataSource, UI
     var filteredSkills = [String]()
     var savedSkills = [String]()
     var originalSkills = [String]()
-
-    var isSearching: Bool {
-        return !(searchBar.text ?? "").trimmingCharacters(in: .whitespaces).isEmpty
-    }
+    var showAllSkills = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
-
         tableView.delegate = self
         tableView.dataSource = self
         searchBar.delegate = self
-
         errorMessage.text = ""
-
         allSkills = loadSkills()
         filteredSkills = allSkills
-
         loadSavedSkills()
     }
 
+    // save changes to firestore
     @IBAction func savePressed(_ sender: Any) {
         errorMessage.text = ""
 
@@ -63,11 +50,13 @@ class SkillsVC: UIViewController, UITableViewDelegate, UITableViewDataSource, UI
             }
     }
 
+    // go back without saving changes
     @IBAction func cancelPressed(_ sender: Any) {
         savedSkills = originalSkills
         dismiss(animated: true)
     }
 
+    // get a list of skills from the csv file
     func loadSkills() -> [String] {
         return loadCSV(fileName: "skills")
     }
@@ -99,7 +88,7 @@ class SkillsVC: UIViewController, UITableViewDelegate, UITableViewDataSource, UI
             return name
         }
 
-        // Remove duplicates and alphabetize
+        // remove duplicates and alphabetize
         return Array(Set(cleanedValues)).sorted {
             $0.localizedCaseInsensitiveCompare($1) == .orderedAscending
         }
@@ -131,6 +120,7 @@ class SkillsVC: UIViewController, UITableViewDelegate, UITableViewDataSource, UI
         }
     }
 
+    // add new skill to skills list
     func addSkill(_ name: String) {
         errorMessage.text = ""
 
@@ -142,13 +132,13 @@ class SkillsVC: UIViewController, UITableViewDelegate, UITableViewDataSource, UI
 
         savedSkills.append(name)
 
-        searchBar.text = ""
-        searchBar.resignFirstResponder()
-
-        filteredSkills = allSkills
+        filteredSkills = filteredSkills.filter {
+            $0.caseInsensitiveCompare(name) != .orderedSame
+        }
         tableView.reloadData()
     }
 
+    // remove skill from list
     func removeSkill(at index: Int) {
         errorMessage.text = ""
 
@@ -158,7 +148,11 @@ class SkillsVC: UIViewController, UITableViewDelegate, UITableViewDataSource, UI
 
     func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
         if searchText.trimmingCharacters(in: .whitespaces).isEmpty {
-            filteredSkills = allSkills
+            filteredSkills = allSkills.filter { skill in
+                !savedSkills.contains(where: {
+                    $0.caseInsensitiveCompare(skill) == .orderedSame
+                })
+            }
         } else {
             filteredSkills = allSkills.filter { skill in
                 skill.localizedCaseInsensitiveContains(searchText) &&
@@ -167,12 +161,22 @@ class SkillsVC: UIViewController, UITableViewDelegate, UITableViewDataSource, UI
                 })
             }
         }
-
         tableView.reloadData()
     }
 
     func searchBarSearchButtonClicked(_ searchBar: UISearchBar) {
         searchBar.resignFirstResponder()
+    }
+    
+    func searchBarTextDidBeginEditing(_ searchBar: UISearchBar) {
+        showAllSkills = true
+        filteredSkills = allSkills.filter { skill in
+            !savedSkills.contains(where: {
+                $0.caseInsensitiveCompare(skill) == .orderedSame
+            })
+        }
+
+        tableView.reloadData()
     }
 
     func numberOfSections(in tableView: UITableView) -> Int {
@@ -181,20 +185,18 @@ class SkillsVC: UIViewController, UITableViewDelegate, UITableViewDataSource, UI
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         if section == 0 {
-            return savedSkills.count
+            return showAllSkills ? filteredSkills.count : 0
         }
-
-        return isSearching ? filteredSkills.count : 0
+        return savedSkills.count
     }
 
     func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
         if section == 0 {
-            return savedSkills.isEmpty ? "No skills added yet" : "Your skills"
+            return showAllSkills ? "Available skills" : nil
         }
-
-        return isSearching ? "Search results" : nil
+        return savedSkills.isEmpty ? "No skills added yet" : "Your skills"
     }
-
+    
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let cell = tableView.dequeueReusableCell(
             withIdentifier: "SkillCellIdentifier",
@@ -204,16 +206,15 @@ class SkillsVC: UIViewController, UITableViewDelegate, UITableViewDataSource, UI
         var content = cell.defaultContentConfiguration()
 
         if indexPath.section == 0 {
-            // Saved skills with red minus icon
-            content.text = savedSkills[indexPath.row]
-            content.image = UIImage(systemName: "minus.circle")
-            content.imageProperties.tintColor = .systemRed
-
-        } else {
-            // Search results with green plus icon
+            // available skills with green plus icon
             content.text = filteredSkills[indexPath.row]
             content.image = UIImage(systemName: "plus.circle")
             content.imageProperties.tintColor = UIColor(named: "DarkGreen")
+        } else {
+            // saved skills with red minus icon
+            content.text = savedSkills[indexPath.row]
+            content.image = UIImage(systemName: "minus.circle")
+            content.imageProperties.tintColor = .systemRed
         }
 
         cell.contentConfiguration = content
@@ -223,13 +224,23 @@ class SkillsVC: UIViewController, UITableViewDelegate, UITableViewDataSource, UI
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
 
-        // Remove or add skill depending on what part of table is clicked
         if indexPath.section == 0 {
+            let skill = filteredSkills[indexPath.row]
+            addSkill(skill)
+        } else {
             removeSkill(at: indexPath.row)
-            return
         }
-        let skill = filteredSkills[indexPath.row]
-        addSkill(skill)
+    }
+    
+    // keyboard dismiss when tapping outside search bar
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        self.view.endEditing(true)
+        
+        // also make the search bar results are cleared
+        searchBar.text = ""
+        showAllSkills = false
+        filteredSkills = []
+        tableView.reloadData()
     }
 }
 

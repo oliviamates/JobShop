@@ -1,15 +1,8 @@
-//
-//  WorkingLocationsVC.swift
-//  JobShop
-//
-//  Created by Mansi Madhani on 11/2/26.
-//
-
-
 import UIKit
 import MapKit
 import FirebaseAuth
 import FirebaseFirestore
+import CoreLocation
 
 class WorkingLocationsVC: UIViewController, UITableViewDelegate, UITableViewDataSource,
                           UISearchBarDelegate, MKLocalSearchCompleterDelegate {
@@ -20,6 +13,7 @@ class WorkingLocationsVC: UIViewController, UITableViewDelegate, UITableViewData
     
     let db = Firestore.firestore()
     let completer = MKLocalSearchCompleter()
+    let locationManager = CLLocationManager()
 
     var results = [MKLocalSearchCompletion]()
     var savedLocations = [String]()
@@ -41,6 +35,7 @@ class WorkingLocationsVC: UIViewController, UITableViewDelegate, UITableViewData
         loadSavedLocations()
     }
     
+    // save changes to firestore
     @IBAction func savePressed(_ sender: Any) {
         errorMessage.text = ""
         if let user = Auth.auth().currentUser {
@@ -48,6 +43,7 @@ class WorkingLocationsVC: UIViewController, UITableViewDelegate, UITableViewData
                 .setData(["workingLocations": savedLocations], merge: true) { err in
                     if let err = err {
                         self.errorMessage.text = "\(err.localizedDescription)"
+                        self.searchBar.resignFirstResponder()
                     } else {
                         self.originalLocations = self.savedLocations
                         self.dismiss(animated: true)
@@ -55,10 +51,11 @@ class WorkingLocationsVC: UIViewController, UITableViewDelegate, UITableViewData
                 }
         } else {
             self.errorMessage.text = "Error saving working locations."
+            self.searchBar.resignFirstResponder()
         }
     }
     
-    
+    // go back without saving changes
     @IBAction func cancelPressed(_ sender: Any) {
         savedLocations = originalLocations
         dismiss(animated: true)
@@ -82,21 +79,19 @@ class WorkingLocationsVC: UIViewController, UITableViewDelegate, UITableViewData
         }
     }
 
-    // Add a new working location
+    // add a new working location
     func addLocation(_ name: String) {
         errorMessage.text = ""
+
         if savedLocations.contains(name) {
-            // if location is already in list
             return
         }
+
         savedLocations.append(name)
-        searchBar.text = ""
-        searchBar.resignFirstResponder()
-        results = []
         tableView.reloadData()
     }
 
-    // Remove a working location
+    // remove a working location
     func removeLocation(at index: Int) {
         errorMessage.text = ""
         savedLocations.remove(at: index)
@@ -117,9 +112,10 @@ class WorkingLocationsVC: UIViewController, UITableViewDelegate, UITableViewData
     }
 
     func completerDidUpdateResults(_ completer: MKLocalSearchCompleter) {
+        // shows first 4 results so it doesn't take up too much space on the screen
         results = completer.results.filter { result in
             !result.title.contains(where: { $0.isNumber })
-        }
+        }.prefix(4).map { $0 }
 
         tableView.reloadData()
     }
@@ -135,17 +131,16 @@ class WorkingLocationsVC: UIViewController, UITableViewDelegate, UITableViewData
 
     func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         if section == 0 {
-            return savedLocations.count + 1
+            return isSearching ? results.count : 0
         }
-        return isSearching ? results.count : 0
+        return savedLocations.count + 1
     }
 
     func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
         if section == 0 {
-            return savedLocations.isEmpty ? "No working locations added yet" : "Your working locations"
+            return isSearching ? "Search results" : nil
         }
-
-        return isSearching ? "Search results" : nil
+        return savedLocations.isEmpty ? "No working locations added yet" : "Your working locations"
     }
 
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
@@ -158,68 +153,110 @@ class WorkingLocationsVC: UIViewController, UITableViewDelegate, UITableViewData
         var content = cell.defaultContentConfiguration()
 
         if indexPath.section == 0 {
-            // Saved locations with red minus icon
-            if indexPath.row == 0 {
-                    content.text = "Use Current Location"
-                    content.secondaryText = "Add your current city and state"
-                    content.image = UIImage(systemName: "location.fill")
-                    content.imageProperties.tintColor = .systemBlue
-
-            }
-            else {
-                content.text = savedLocations[indexPath.row - 1]
-                content.image = UIImage(systemName: "minus.circle")
-                content.imageProperties.tintColor = .systemRed
-            }
-
-        } else {
-            // Search suggestion with green plus icon
+            // search suggestions with green plus icon
             content.text = results[indexPath.row].title
             content.secondaryText = results[indexPath.row].subtitle
             content.image = UIImage(systemName: "plus.circle")
             content.imageProperties.tintColor = UIColor(named: "DarkGreen")
+        } else {
+            // saved locations with red minus icon
+            if indexPath.row == 0 {
+                content.text = "Use Current Location"
+                content.secondaryText = "Add your current city and state"
+                content.image = UIImage(systemName: "location.fill")
+                content.imageProperties.tintColor = .systemBlue
+            } else {
+                content.text = savedLocations[indexPath.row - 1]
+                content.image = UIImage(systemName: "minus.circle")
+                content.imageProperties.tintColor = .systemRed
+            }
         }
 
         cell.contentConfiguration = content
         return cell
     }
 
+    
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
-
         tableView.deselectRow(at: indexPath, animated: true)
+        errorMessage.text = ""
 
-        // Tapping a saved location removes it
-        if indexPath.section == 0 {
+        // tapping a saved location removes it
+        if indexPath.section == 1 {
             if indexPath.row == 0 {
-                let location = "\(currCityAndState)"
+                // if the user pressed current location, make sure they have permission
+                // or display an error message
+                let status = locationManager.authorizationStatus
+
+                switch status {
+                case .notDetermined:
+                    locationManager.requestWhenInUseAuthorization()
+                    return
+
+                case .denied, .restricted:
+                    errorMessage.text = "Please enable location services for JobShop in Settings."
+                    searchBar.resignFirstResponder()
+                    return
+
+                case .authorizedWhenInUse, .authorizedAlways:
+                    break
+
+                @unknown default:
+                    errorMessage.text = "Unable to access your location. Please try again."
+                    searchBar.resignFirstResponder()
+                    return
+                }
+
+                let location = currCityAndState.trimmingCharacters(in: .whitespacesAndNewlines)
+
+                guard !location.isEmpty else {
+                    errorMessage.text = "Unable to retrieve your current location. Please try again."
+                    (UIApplication.shared.delegate as? AppDelegate)?.checkLocationAuthorization()
+                    searchBar.resignFirstResponder()
+                    return
+                }
+
                 addLocation(location)
                 return
             }
-            
+
             removeLocation(at: indexPath.row - 1)
             return
         }
 
-        // Tapping a search result adds it
+        // tapping a search result adds it
         let completion = results[indexPath.row]
         let request = MKLocalSearch.Request(completion: completion)
 
         MKLocalSearch(request: request).start { response, error in
-
             if let err = error {
-                self.errorMessage.text = "\(err.localizedDescription)"
+                self.errorMessage.text = err.localizedDescription
+                self.searchBar.resignFirstResponder()
                 return
             }
 
-            let placemark = response?.mapItems.first?.placemark
+            guard let placemark = response?.mapItems.first?.placemark else {
+                self.errorMessage.text = "Unable to retrieve location."
+                self.searchBar.resignFirstResponder()
+                return
+            }
 
-            let city = placemark?.locality ?? completion.title
-            let state = placemark?.administrativeArea ?? ""
-
+            let city = placemark.locality ?? completion.title
+            let state = placemark.administrativeArea ?? ""
             let location = state.isEmpty ? city : "\(city), \(state)"
 
             self.addLocation(location)
         }
     }
+    
+    // keyboard dismiss when tapping outside search bar
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        self.view.endEditing(true)
+        searchBar.text = ""
+        results = []
+        completer.queryFragment = ""
+        tableView.reloadData()
+    }
+
 }
 

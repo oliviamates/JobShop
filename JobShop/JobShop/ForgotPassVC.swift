@@ -1,10 +1,3 @@
-//
-//  ForgotPassVC.swift
-//  JobShop
-//
-//  Created by Olivia Mates on 10/21/26.
-//
-
 import UIKit
 import FirebaseAuth
 

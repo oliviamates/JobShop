@@ -1,9 +1,3 @@
-//
-//  CardView.swift
-//  JobShop
-//
-//  Theme, the JobCard model, shared UI helpers, the match ring, and the swipe card.
-//
 import UIKit
 
 

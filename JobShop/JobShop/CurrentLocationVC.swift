@@ -1,4 +1,3 @@
-
 import UIKit
 import MapKit
 import FirebaseAuth
@@ -19,7 +18,6 @@ class CurrentLocationVC: UIViewController, UITableViewDelegate, UITableViewDataS
 
     override func viewDidLoad() {
         super.viewDidLoad()
-
         tableView.delegate = self
         tableView.dataSource = self
         searchBar.delegate = self
@@ -28,7 +26,7 @@ class CurrentLocationVC: UIViewController, UITableViewDelegate, UITableViewDataS
         errorMessage.text = ""
         loadSavedLocation()
     }
-
+    
     func searchBar(_ searchBar: UISearchBar, textDidChange searchText: String) {
         if searchText.isEmpty {
             results = []
@@ -42,29 +40,34 @@ class CurrentLocationVC: UIViewController, UITableViewDelegate, UITableViewDataS
         searchBar.resignFirstResponder()
     }
 
+    // go back without saving changes
     @IBAction func cancelPressed(_ sender: Any) {
         dismiss(animated: true)
     }
 
+    // save current location to firestore
     @IBAction func savePressed(_ sender: Any) {
         errorMessage.text = ""
 
         guard let location = searchBar.text,
               !location.trimmingCharacters(in: .whitespaces).isEmpty else {
             errorMessage.text = "Select a location first."
+            searchBar.resignFirstResponder()
             return
         }
         
         guard let user = Auth.auth().currentUser else {
-                errorMessage.text = "Error with saving new location!"
-                return
-            }
+            errorMessage.text = "Error with saving new location!"
+            searchBar.resignFirstResponder()
+            return
+        }
         
         db.collection("accounts").document(user.uid)
             .setData(["currentLocation": location], merge: true) { [weak self] error in
                 guard let self = self else { return }
                 if let error = error {
                     self.errorMessage.text = error.localizedDescription
+                    self.searchBar.resignFirstResponder()
                 } else {
                     self.dismiss(animated: true)
                 }
@@ -110,53 +113,82 @@ class CurrentLocationVC: UIViewController, UITableViewDelegate, UITableViewDataS
 
         return cell
     }
-
+    
+    
     func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
         tableView.deselectRow(at: indexPath, animated: true)
         errorMessage.text = ""
+
+        // if user presses current location, make sure they have permissions or display
+        // an error message
         if indexPath.row == 0 {
+            let status = locationManager.authorizationStatus
 
-                let location = "\(currCityAndState)"
-
-                searchBar.text = location
-
-                results = []
-                tableView.reloadData()
-
-                searchBar.resignFirstResponder()
-
+            switch status {
+            case .notDetermined:
+                locationManager.requestWhenInUseAuthorization()
                 return
-        }
-   
-            let completion = results[indexPath.row]
-            let request = MKLocalSearch.Request(completion: completion)
-            
-            MKLocalSearch(request: request).start { response, error in
-                if let error = error {
-                    self.errorMessage.text = error.localizedDescription
-                    return
-                }
-                
-                guard let placemark = response?.mapItems.first?.placemark else {
-                    self.errorMessage.text = "Unable to retrieve location."
-                    return
-                }
-                
-                let city = placemark.locality ?? completion.title
-                let state = placemark.administrativeArea ?? ""
-                let location = state.isEmpty ? city : "\(city), \(state)"
-                
-                // Show selected location in search bar
-                self.searchBar.text = location
-                self.errorMessage.text = ""
-                self.results = []
-                self.tableView.reloadData()
-                self.searchBar.resignFirstResponder()
+
+            case .denied, .restricted:
+                errorMessage.text = "Please enable location services for JobShop in Settings."
+                searchBar.resignFirstResponder()
+                return
+
+            case .authorizedWhenInUse, .authorizedAlways:
+                break
+
+            @unknown default:
+                errorMessage.text = "Unable to access your location. Please try again."
+                searchBar.resignFirstResponder()
+                return
             }
-        
+
+            let location = currCityAndState.trimmingCharacters(in: .whitespacesAndNewlines)
+
+            guard !location.isEmpty else {
+                errorMessage.text = "Unable to retrieve your current location. Please try again."
+                (UIApplication.shared.delegate as? AppDelegate)?.checkLocationAuthorization()
+                searchBar.resignFirstResponder()
+                return
+            }
+
+            searchBar.text = location
+            results = []
+            tableView.reloadData()
+            searchBar.resignFirstResponder()
+            return
+        }
+
+        let completion = results[indexPath.row - 1]
+        let request = MKLocalSearch.Request(completion: completion)
+
+        MKLocalSearch(request: request).start { response, error in
+            if let error = error {
+                self.errorMessage.text = error.localizedDescription
+                self.searchBar.resignFirstResponder()
+                return
+            }
+
+            guard let placemark = response?.mapItems.first?.placemark else {
+                self.errorMessage.text = "Unable to retrieve location."
+                self.searchBar.resignFirstResponder()
+                return
+            }
+
+            let city = placemark.locality ?? completion.title
+            let state = placemark.administrativeArea ?? ""
+            let location = state.isEmpty ? city : "\(city), \(state)"
+
+            self.searchBar.text = location
+            self.errorMessage.text = ""
+            self.results = []
+            self.tableView.reloadData()
+            self.searchBar.resignFirstResponder()
+        }
     }
 
-    // Load previously saved location when user opens the screen
+    
+    // load previously saved location when user opens the screen
     func loadSavedLocation() {
         guard let user = Auth.auth().currentUser else { return }
 
@@ -174,6 +206,11 @@ class CurrentLocationVC: UIViewController, UITableViewDelegate, UITableViewDataS
                 self.searchBar.text = location
             }
         }
+    }
+    
+    // keyboard dismiss when tapping outside search bar
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+        self.view.endEditing(true)
     }
 }
 

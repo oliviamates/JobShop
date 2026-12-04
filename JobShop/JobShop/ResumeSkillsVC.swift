@@ -1,10 +1,3 @@
-//
-//  ResumeSkillsVC.swift
-//  JobShop
-//
-//  Created by Mansi Madhani on 11/5/26.
-//
-
 import UIKit
 import FirebaseAuth
 import FirebaseFirestore
@@ -28,6 +21,7 @@ class ResumeSkillsVC: UIViewController, UITableViewDelegate, UITableViewDataSour
         loadNewSkills()
     }
     
+    // save changes to firestore
     @IBAction func savePressed(_ sender: Any) {
         errorMessage.text = ""
         if let user = Auth.auth().currentUser {
@@ -47,6 +41,7 @@ class ResumeSkillsVC: UIViewController, UITableViewDelegate, UITableViewDataSour
         }
     }
     
+    // go back without saving changes
     @IBAction func cancelPressed(_ sender: Any) {
         self.dismiss(animated: true)
     }
