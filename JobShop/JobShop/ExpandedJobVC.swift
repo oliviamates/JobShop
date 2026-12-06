@@ -171,6 +171,10 @@ class ExpandedJobVC: UIViewController {
         return UIButton(configuration: c, primaryAction: UIAction { [weak self] _ in
             guard let url = self?.job.applyURL else { return }
             UIApplication.shared.open(url)
+            if self?.statusButton.titleLabel?.text == "Not Applied" {
+                self?.setStatus(.started)
+            }
+            
         })
     }
  
@@ -201,7 +205,9 @@ class ExpandedJobVC: UIViewController {
             return a
         }
         statusButton.configuration = c
-        statusButton.menu = UIMenu(children: ApplicationStatus.allCases.map { status in
+        statusButton.menu = UIMenu(children: ApplicationStatus.allCases
+            .filter { $0 != .started}
+            .map { status in
             UIAction(title: status.rawValue, state: status == self.job.status ? .on : .off) { [weak self] _ in
                 self?.setStatus(status)
             }

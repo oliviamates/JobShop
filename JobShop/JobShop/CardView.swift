@@ -32,6 +32,7 @@ enum ApplicationStatus: String, CaseIterable {
     case applied = "Applied"
     case interviewed = "Interviewed"
     case offer = "Offer"
+    case started = "Viewed Application"
 
     var color: UIColor {
         switch self {
@@ -39,6 +40,7 @@ enum ApplicationStatus: String, CaseIterable {
         case .applied: return UIColor(red: 0.96, green: 0.80, blue: 0.55, alpha: 1)
         case .interviewed: return UIColor(red: 0.85, green: 0.95, blue: 0.60, alpha: 1)
         case .offer: return UIColor(red: 0.35, green: 0.85, blue: 0.40, alpha: 1)
+        case .started: return UIColor(red: 1.0, green: 0.75, blue: 0.80, alpha: 1.0)
         }
     }
 }
