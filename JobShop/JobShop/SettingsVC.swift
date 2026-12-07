@@ -7,6 +7,7 @@ import UserNotifications
 var globalNotifChoice: Double = 86400
 var globalCal: Bool = false
 var globalReminders: Bool = false
+var matchChoice: Int = 50
 
 class SettingsVC: UITableViewController, UIApplicationDelegate, UNUserNotificationCenterDelegate {
 
@@ -55,6 +56,7 @@ class SettingsVC: UITableViewController, UIApplicationDelegate, UNUserNotificati
         dayButton.menu = dayMenu
         dayButton.showsMenuAsPrimaryAction = true
         dayButton.changesSelectionAsPrimaryAction = false
+        matchText.text = "\(matchChoice)%"
     }
     
     override func viewWillAppear(_ animated: Bool) {
@@ -269,6 +271,20 @@ class SettingsVC: UITableViewController, UIApplicationDelegate, UNUserNotificati
             }
         }
     }
+    
+    
+    @IBOutlet weak var matchText: UILabel!
+    
+    @IBAction func incrementPressed(_ sender: UIStepper) {
+        if Int(sender.value) > matchChoice {
+            matchChoice += 1
+        } else if Int(sender.value) < matchChoice  {
+            matchChoice -= 1
+        }
+        matchText.text = "\(matchChoice)%"
+    }
+    
+    
     
     @IBOutlet weak var dayMenu: UIMenu!
     

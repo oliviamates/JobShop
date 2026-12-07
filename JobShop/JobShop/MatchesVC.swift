@@ -141,7 +141,7 @@ class MatchesVC: UIViewController, EKEventEditViewDelegate {
 
     private var dismissedKeys: Set<String> = []
 
-    private let recommendedThreshold = 40
+    private let recommendedThreshold = matchChoice
 
     private var basePool: [JobCard] = []
     private var filters = JobFilters()
