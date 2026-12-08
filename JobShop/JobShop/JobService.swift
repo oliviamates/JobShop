@@ -32,6 +32,7 @@ private struct AdzunaJob: Decodable {
     let title: String?
     let description: String?
     let redirectUrl: String?
+    let created: String?            // ISO 8601, e.g. "2026-12-01T14:30:00Z"
     let company: Company?
     let location: Place?
     let category: Category?
@@ -69,6 +70,15 @@ final class JobService {
 
     private let skillWeight = 0.8
     private let locationWeight = 0.2
+
+    // Adzuna dates normally look like "2026-12-01T14:30:00Z"; the second formatter is a fallback
+    // for dates that include fractional seconds.
+    private static let isoFormatter = ISO8601DateFormatter()
+    private static let isoFractionalFormatter: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
 
 
     private var cache: [String: (date: Date, jobs: [AdzunaJob])] = [:]
@@ -190,8 +200,14 @@ final class JobService {
             keywords: shown,
             extraKeywords: max(0, allKeywords.count - shown.count),
             salary: salaryText(job),
-            applyURL: job.redirectUrl.flatMap(URL.init(string:))
+            applyURL: job.redirectUrl.flatMap(URL.init(string:)),
+            datePosted: parseDate(job.created)
         )
+    }
+
+    private func parseDate(_ raw: String?) -> Date? {
+        guard let raw, !raw.isEmpty else { return nil }
+        return Self.isoFormatter.date(from: raw) ?? Self.isoFractionalFormatter.date(from: raw)
     }
 
     private func prettyContract(_ raw: String?) -> String? {

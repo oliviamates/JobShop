@@ -359,7 +359,6 @@ class MatchesVC: UIViewController, EKEventEditViewDelegate {
             : emptyMessage
     }
 
-    /// Called whenever a filter changes: clear the deck and fetch fresh results from the API.
     private func applyFilters() {
         allCards.removeAll()
         cardsData.removeAll()
@@ -371,7 +370,6 @@ class MatchesVC: UIViewController, EKEventEditViewDelegate {
         loadJobs()
     }
 
-    /// A submenu with an "Any" row plus one row per option; the selected one gets a checkmark.
     private func optionMenu(_ title: String, options: [String], selected: String?,
                             onSelect: @escaping (String?) -> Void) -> UIMenu {
         var items: [UIMenuElement] = [

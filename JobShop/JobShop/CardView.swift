@@ -60,6 +60,15 @@ struct JobCard {
     var status: ApplicationStatus = .notApplied
     var applyURL: URL? = nil
     var savedAt: Date? = nil
+    var datePosted: Date? = nil
+
+    var postedText: String? {
+        guard let datePosted else { return nil }
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .none
+        return "Posted " + formatter.string(from: datePosted)
+    }
 }
 
 
@@ -212,7 +221,10 @@ class CardView: UIView {
         topRow.spacing = 12
         topRow.alignment = .center
 
-        let location = makeLabel(card.location, size: 10)
+        let location = makeLabel(
+            [card.location, card.postedText].compactMap { $0 }.joined(separator: "  ·  "),
+            size: 10
+        )
 
         let descHeader = makeLabel("Job Description", size: 12, weight: .bold)
         let descBody = makeLabel(card.description, size: 10, lines: 5)
